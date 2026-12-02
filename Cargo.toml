@@ -6,3 +6,4 @@ edition = "2024"
 [dependencies]
 strum = { version = "0.26", features = ["derive"] }
 strum_macros = "0.26"
+stdext = "0.3"

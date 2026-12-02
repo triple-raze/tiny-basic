@@ -1,14 +1,14 @@
-use crate::token::{Punctuator, Token};
+use crate::token::{Punctuator, TokenKind};
 
-pub fn is_expr_token(token: &Token) -> bool {
+pub fn is_expr_token_kind(kind: &TokenKind) -> bool {
     matches!(
-        token,
-        Token::Literal(_)
-            | Token::Ident(_)
-            | Token::MathOp(_)
-            | Token::Eq
-            | Token::InequalityOp(_)
-            | Token::Punctuator(Punctuator::LParen)
-            | Token::Punctuator(Punctuator::RParen)
+        kind,
+        TokenKind::Literal(_)
+            | TokenKind::Ident
+            | TokenKind::MathOp(_)
+            | TokenKind::Eq
+            | TokenKind::InequalityOp(_)
+            | TokenKind::Punctuator(Punctuator::LParen)
+            | TokenKind::Punctuator(Punctuator::RParen)
     )
 }

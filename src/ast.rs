@@ -1,61 +1,61 @@
 use crate::token::{Literal, MathOp};
 
 #[derive(Debug, PartialEq)]
-pub enum Expr {
+pub enum Expr<'a> {
     Literal {
         literal: Literal,
     },
     Variable {
-        name: String,
+        name: &'a str,
     },
     Eq {
-        left: Box<Expr>,
-        right: Box<Expr>,
+        left: Box<Expr<'a>>,
+        right: Box<Expr<'a>>,
     },
     Ne {
-        left: Box<Expr>,
-        right: Box<Expr>,
+        left: Box<Expr<'a>>,
+        right: Box<Expr<'a>>,
     },
     Lt {
-        left: Box<Expr>,
-        right: Box<Expr>,
+        left: Box<Expr<'a>>,
+        right: Box<Expr<'a>>,
     },
     Le {
-        left: Box<Expr>,
-        right: Box<Expr>,
+        left: Box<Expr<'a>>,
+        right: Box<Expr<'a>>,
     },
     Gt {
-        left: Box<Expr>,
-        right: Box<Expr>,
+        left: Box<Expr<'a>>,
+        right: Box<Expr<'a>>,
     },
     Ge {
-        left: Box<Expr>,
-        right: Box<Expr>,
+        left: Box<Expr<'a>>,
+        right: Box<Expr<'a>>,
     },
     BinOp {
         op: MathOp,
-        left: Box<Expr>,
-        right: Box<Expr>,
+        left: Box<Expr<'a>>,
+        right: Box<Expr<'a>>,
     },
     UnaryOp {
         op: MathOp,
-        expr: Box<Expr>,
+        expr: Box<Expr<'a>>,
     },
 }
 
 #[derive(Debug, PartialEq)]
-pub enum RawStmt {
+pub enum RawStmt<'a> {
     Let {
-        variable: String,
-        expr: Box<Expr>,
+        variable: &'a str,
+        expr: Box<Expr<'a>>,
     },
     If {
-        condition: Expr,
-        then_branch: Box<RawStmt>,
-        else_branch: Option<Box<RawStmt>>,
+        condition: Expr<'a>,
+        then_branch: Box<RawStmt<'a>>,
+        else_branch: Option<Box<RawStmt<'a>>>,
     },
     Print {
-        values: Vec<Expr>,
+        values: Vec<Expr<'a>>,
     },
     Input {
         prompt: Option<String>,
@@ -72,7 +72,7 @@ pub enum RawStmt {
 }
 
 #[derive(Debug, PartialEq)]
-pub struct Stmt {
-    pub data: RawStmt,
-    pub line_number: u8
+pub struct Stmt<'a> {
+    pub data: RawStmt<'a>,
+    pub line_number: u8,
 }

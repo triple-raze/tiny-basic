@@ -2,16 +2,26 @@ mod ast;
 mod lexer;
 mod parser;
 mod token;
+mod error;
 
 fn main() {
-    let tokens = match lexer::tokenize("10 let x = 5 20 if x = 5 then print \"abc\"") {
-        Ok(t) => t,
-        Err(msg) => {
-            eprintln!("Syntax Error: {}", msg);
-            std::process::exit(1)
-        }
-    };
-
-    let a = parser::parse(tokens);
-    println!("{:?}\n", a.unwrap());
+    println!("{}", 123);
 }
+
+// fn main1() {
+//     let tokens = match lexer::tokenize("10 let x =") {
+//         Ok(t) => t,
+//         Err(msg) => {
+//             eprintln!("Syntax Error: {}", msg);
+//             std::process::exit(1)
+//         }
+//     };
+
+//     match parser::parse(tokens) {
+//         Ok(ast) => println!("{:?}\n", ast),
+//         Err(msg) => {
+//             eprintln!("Syntax Error: {}", msg);
+//             std::process::exit(1)
+//         }
+//     }
+// }

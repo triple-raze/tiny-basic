@@ -1,17 +1,20 @@
-use std::{borrow::Cow, iter::Peekable};
-use std::str::Chars;
+use std::str::CharIndices;
+use std::iter::Peekable;
 
-use crate::token::{Literal, Token};
+use crate::error::Error;
+use crate::token::{Literal, Span, Token, TokenKind};
+
+const INTERNAL_EOF_ERR_MSG: &'static str = "It should be impossible to get this error. These is bug somewhere in tokenize function(s).";
 
 /// Required for detecting operators
 const OPERATOR_CHARS: &[char] = &['+', '-', '*', '/', '=', '<', '>'];
 
-fn prepare_source(source: &str) -> String {
+fn prepare_src(src: &str) -> String {
     let mut in_string = false;
 
-    let mut new_source = String::with_capacity(source.len());
+    let mut new_source = String::with_capacity(src.len());
 
-    for ch in source.chars() {
+    for ch in src.chars() {
         match ch {
             '"' => {
                 in_string = !in_string;
@@ -37,110 +40,128 @@ fn prepare_source(source: &str) -> String {
 // For achieving this in tokenize() function, you need to peek at character instead of using next()
 // and then, in match statement, you should use helper function on same iterator
 
-fn tokenize_keyword_or_ident(chars: &mut Peekable<Chars>) -> Token {
-    let mut lexeme = String::new();
+type CharIter<'a> = Peekable<CharIndices<'a>>;
 
-    while let Some(&ch) = chars.peek() {
+fn tokenize_keyword_or_ident(chars: &mut CharIter) -> Token {
+    let (start_pos, first_ch) = chars.next().expect(INTERNAL_EOF_ERR_MSG);
+    let mut end_pos = start_pos; 
+
+    let mut lexeme = String::from(first_ch);
+
+    while let Some(&(pos, ch)) = chars.peek() {
         if !ch.is_ascii_alphanumeric() {
             break;
-        }
-        lexeme.push(chars.next().unwrap());
+        };
+        chars.next();
+        end_pos = pos; // Position from last iteration (optimized by LLVM)
+        lexeme.push(ch);
     }
 
-    let token = Token::from_lexeme(lexeme.as_str());
+    let kind = TokenKind::from_lexeme(lexeme.as_str());
+    let span = Span { start: start_pos as u32, end: end_pos as u32};
 
-    token
+    Token { kind, span }
 }
 
-fn tokenize_operator<'a>(chars: &mut Peekable<Chars>) -> Result<Token, Cow<'a, str>> {
-    let mut lexeme = String::new();
+fn tokenize_operator<'a>(chars: &mut CharIter) -> Result<Token, Error> {
+    let (start_pos, first_ch) = chars.next().expect(INTERNAL_EOF_ERR_MSG);
+    let mut end_pos = start_pos;
 
-    let first_ch = match chars.next() {
-        Some(c) => c,
-        None => unreachable!("unexpected EOF using tokenize_operator")
-    };
-    lexeme.push(first_ch);
+    let mut lexeme = String::from(first_ch);
 
-    if let Some(second_ch) = chars.peek() && OPERATOR_CHARS.contains(second_ch) {
-        let second_ch = chars.next().unwrap();
-        lexeme.push(second_ch)
+
+    let &(_, second_ch) = chars.peek().expect(INTERNAL_EOF_ERR_MSG);
+    if OPERATOR_CHARS.contains(&second_ch){
+        chars.next();
+        lexeme.push(second_ch);
+        end_pos += 1;
     };
 
     let op = lexeme.as_str();
 
-    if !Token::OPERATORS.contains(&op) {
-        return Err(Cow::Owned(format!("unknown operator '{}'", op)));
+    let kind = TokenKind::from_lexeme(op);
+    let span = Span { start: start_pos as u32, end: end_pos as u32};
+
+    if !TokenKind::OPERATORS.contains(&op) {
+        return Err(Error::UnexpectedToken(kind));
     };
 
-    Ok(Token::from_lexeme(op))
+    Ok(Token {kind, span})
 }
 
-fn tokenize_punctuator(chars: &mut Peekable<Chars>) -> Token {
-    let ch = match chars.next() {
-        Some(c) => c,
-        None => unreachable!("unexpected EOF using tokenize_punctuator")
-    };
+fn tokenize_punctuator(chars: &mut CharIter) -> Token {
+    let (pos, ch) = chars.next().expect(INTERNAL_EOF_ERR_MSG);
 
-    Token::from_char_lexeme(ch)
+    let kind = TokenKind::from_char_lexeme(ch);
+    let span = Span {start: pos as u32, end: pos as u32};
+
+    Token { kind, span }
 }
 
-fn tokenize_str<'a>(chars: &mut Peekable<Chars>) -> Result<Token, Cow<'a, str>> {
+fn tokenize_str(chars: &mut CharIter) -> Result<Token, Error> {
+    // Also skipping first quote
+    let (start_pos, _) = chars.next().expect(INTERNAL_EOF_ERR_MSG);
+    let end_pos;
+
     let mut string = String::new();
-
-    // Skipping first quote
-    chars.next();
 
     loop {
         match chars.next() {
-            Some('"') => {
+            Some((pos, '"')) => {
+                end_pos = pos; 
                 break;
             }
-            Some(ch) => {
+            Some((_, ch)) => {
                 string.push(ch);
             }
             None => {
-                return Err(Cow::Borrowed("unclosed string found"));
+                return Err(Error::UnclosedString);
             }
         }
     }
 
-    let token = Token::Literal(Literal::Str(string));
+    let kind = TokenKind::Literal(Literal::Str);
+    let span = Span {start: start_pos as u32, end: end_pos as u32};
+
+    let token = Token { kind, span };
     Ok(token)
 }
 
-fn tokenize_num<'a>(chars: &mut Peekable<Chars>) -> Result<Token, Cow<'a, str>> {
+fn tokenize_num(chars: &mut CharIter) -> Result<Token, Error> {
+    let &(start_pos, _) = chars.peek().expect(INTERNAL_EOF_ERR_MSG);
+    let mut end_pos = start_pos;
+
     let mut lexeme = String::with_capacity(5); // Maximum of 5 characters in i16
 
-    while let Some(ch) = chars.peek() {
+    while let Some(&(pos, ch)) = chars.peek() {
         if !ch.is_ascii_digit() {
+            end_pos = pos;
             break;
         }
-        lexeme.push(chars.next().unwrap());
+        chars.next();
+        lexeme.push(ch);
     }
 
-    match lexeme.parse::<i16>() {
-        Ok(value) => Ok(Token::Literal(Literal::Num(value))),
-        Err(_) => {
-            let err_msg = format!("integer overflow, {} > {}", lexeme, i16::MAX);
-            Err(Cow::Owned(err_msg))
-        }
-    }
+    let kind = TokenKind::Literal(Literal::Num);
+    let span = Span {start: start_pos as u32, end: end_pos as u32};
+
+    Ok(Token {kind, span})
 }
 
-pub fn tokenize<'a>(source: &str) -> Result<Vec<Token>, Cow<'a, str>> {
-    let source = prepare_source(source);
-    let mut chars = source.chars().peekable();
+pub fn tokenize(src: &str) -> Result<Vec<Token>, Error> {
+    let src = prepare_src(src);
+    let mut chars = src.char_indices().peekable();
 
     let mut tokens: Vec<Token> = Vec::new();
 
-    while let Some(&ch) = chars.peek() {
+    while let Some(&(_, ch)) = chars.peek() {
         // Function inside this match statement iterates through char
         let token = match ch {
             // Cases that does return token
             'a'..='z' | 'A'..='Z' => tokenize_keyword_or_ident(&mut chars),
             '"' => tokenize_str(&mut chars)?,
             '0'..='9' => tokenize_num(&mut chars)?,
-            ch if Token::PUNCTUATORS.contains(&ch) => tokenize_punctuator(&mut chars),
+            ch if TokenKind::PUNCTUATORS.contains(&ch) => tokenize_punctuator(&mut chars),
             ch if OPERATOR_CHARS.contains(&ch) => tokenize_operator(&mut chars)?,
 
             // Cases that doesnt returns token
@@ -150,18 +171,17 @@ pub fn tokenize<'a>(source: &str) -> Result<Vec<Token>, Cow<'a, str>> {
                 continue;
             }
             _ => {
-                let err_msg = format!("unexpected character '{}'", ch);
-                return Err(Cow::Owned(err_msg));
+                return Err(Error::UnexpectedChar(ch));
             }
         };
 
         // Removing commentaries from code
-        if token == Token::Rem {
-            while let Some(ch) = chars.next() {
+        if token.kind == TokenKind::Rem {
+            while let Some((_, ch)) = chars.next() {
                 if ch == '\n' {
                     break;
                 }
-            };
+            }
         } else {
             tokens.push(token);
         }
