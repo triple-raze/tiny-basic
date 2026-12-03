@@ -10,5 +10,5 @@ pub enum Error {
     // Use this when " wasnt closed
     UnclosedString,
     // Use this when lexer cant resolve some strange character. Happens rarely
-    UnexpectedChar(char)
+    UnexpectedChar(char),
 }

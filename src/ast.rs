@@ -58,8 +58,8 @@ pub enum RawStmt<'a> {
         values: Vec<Expr<'a>>,
     },
     Input {
-        prompt: Option<String>,
-        variables: Vec<String>,
+        prompt: Option<&'a str>,
+        variables: Vec<&'a str>,
     },
     Goto {
         line: u8,
