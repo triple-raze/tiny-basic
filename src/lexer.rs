@@ -70,13 +70,13 @@ fn tokenize_operator<'a>(chars: &mut CharIter) -> Result<Token, Error> {
     let mut lexeme = String::from(first_ch);
 
 
-    let &(_, second_ch) = chars.peek().expect(INTERNAL_EOF_ERR_MSG);
-    if OPERATOR_CHARS.contains(&second_ch){
-        chars.next();
-        lexeme.push(second_ch);
-        end_pos += 1;
-    };
-
+    if let Some(&(_, second_ch)) = chars.peek() {
+        if OPERATOR_CHARS.contains(&second_ch){
+            chars.next();
+            lexeme.push(second_ch);
+            end_pos += 1;
+        };
+}
     let op = lexeme.as_str();
 
     let kind = TokenKind::from_lexeme(op);

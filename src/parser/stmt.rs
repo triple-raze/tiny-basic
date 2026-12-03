@@ -1,18 +1,14 @@
-use std::borrow::Cow;
-
 use stdext::function_name;
 
 use crate::ast::{Expr, RawStmt, Stmt};
-use crate::error::Error;
+use crate::error::Error::{self, UnexpectedToken};
 use crate::parser::expr::parse_expr;
 use crate::parser::utils::{is_expr_token_kind};
-use crate::token::Keyword::Else;
-use crate::token::TokenKind::Keyword;
-use crate::token::{Keyword, Literal, Punctuator, TokenKind, TokenIter};
+use crate::token::{Keyword, Literal, Punctuator, TokenKind, TokenIter, Token};
 
 const INTERNAL_EOF_ERR_MSG: &'static str = "It should be impossible to get this error. Its either unexpected EOF or unexcepted token.";
 
-/// Makes "_ => unreachable!" case for match cases if even first token is wrong.
+/// Makes "_ => unreachable!" case for match cases if first token is wrong.
 macro_rules! unreachable_parse_raw_stmt {
     () => {{
         let stmt = function_name!().replace("parse_", "").replace("_raw_stmt", "");
@@ -138,7 +134,11 @@ fn parse_goto_raw_stmt<'a>(iter: &mut TokenIter, src: &'a str) -> Result<RawStmt
 
     let line = match line_token.kind {
         TokenKind::Literal(Literal::Num) => {
-            str::parse::<u8>(line_token.span.slice(src)).expect("Integer string is wrong")
+            let slice = line_token.span.slice(src);
+            match str::parse::<u8>(slice) {
+                Ok(val) => val,
+                Err(err) => unreachable!("{}", err)
+            }
         },
         token => {
             return Err(Error::UnexpectedToken(token));
@@ -158,7 +158,11 @@ fn parse_gosub_raw_stmt<'a>(iter: &mut TokenIter, src: &'a str) -> Result<RawStm
 
     let line = match line_token.kind {
         TokenKind::Literal(Literal::Num) => {
-            str::parse::<u8>(line_token.span.slice(src)).expect("Integer string is wrong")
+            let slice = line_token.span.slice(src);
+            match str::parse::<u8>(slice) {
+                Ok(val) => val,
+                Err(err) => unreachable!("{}", err)
+            }
         },
         token => {
             return Err(Error::UnexpectedToken(token));
@@ -185,12 +189,13 @@ fn parse_end_raw_stmt<'a>(iter: &mut TokenIter) -> RawStmt<'a> {
 
     match token.kind {
         TokenKind::Keyword(Keyword::End) => RawStmt::End,
-        _ => unreachable!("parse_end_raw_stmt should be used on end statement"),
+        _ => unreachable_parse_raw_stmt!(),
     }
 }
 
 fn parse_raw_stmt<'a>(iter: &mut TokenIter, src: &'a str) -> Result<RawStmt<'a>, Error> {
-    match iter.peek().unwrap().kind {
+    let token = iter.peek().expect(INTERNAL_EOF_ERR_MSG);
+    match token.kind {
         TokenKind::Keyword(keyword) => {
             let raw_stmt = match keyword {
                 Keyword::Let => parse_let_raw_stmt(iter, src)?,
@@ -202,13 +207,13 @@ fn parse_raw_stmt<'a>(iter: &mut TokenIter, src: &'a str) -> Result<RawStmt<'a>,
                 Keyword::Return => parse_return_raw_stmt(iter),
                 Keyword::End => parse_end_raw_stmt(iter),
                 Keyword::Else | Keyword::Then => {
-                    return Err(Error::UnexpectedToken(TokenKind::Keyword(keyword)))
+                    return Err(Error::UnexpectedToken(token.kind))
                 },
             };
             Ok(raw_stmt)
         }
-        token => {
-            Err(Error::UnexpectedToken(token))
+        token_kind => {
+            Err(Error::UnexpectedToken(token_kind))
         }
     }
 }
@@ -221,7 +226,7 @@ fn parse_stmts<'a>(iter: &mut TokenIter, src: &'a str) -> Result<Vec<Stmt<'a>>, 
     while let Some(token) = iter.peek() {
         match token.kind {
             TokenKind::Keyword(_) => {
-                let raw_stmt = parse_raw_stmt(iter)?;
+                let raw_stmt = parse_raw_stmt(iter, src)?;
                 let stmt = Stmt {
                     data: raw_stmt,
                     line_number,
@@ -230,16 +235,13 @@ fn parse_stmts<'a>(iter: &mut TokenIter, src: &'a str) -> Result<Vec<Stmt<'a>>, 
             }
             TokenKind::Literal(Literal::Num) => {
                 line_number = match str::parse::<u8>(token.span.slice(src)) {
-                    Result(num) => (msg)
+                    Ok(val) => val,
+                    Err(err) => unreachable!("{}", err)
                 };
                 iter.next();
             }
-            token => {
-                let err_msg = format!(
-                    "unexcepted token '{}'. excepted keyword or line number",
-                    token
-                );
-                return Err(Cow::Owned(err_msg));
+            token_kind => {
+                return Err(UnexpectedToken(token_kind));
             }
         }
     }
@@ -247,8 +249,8 @@ fn parse_stmts<'a>(iter: &mut TokenIter, src: &'a str) -> Result<Vec<Stmt<'a>>, 
     Ok(ast)
 }
 
-pub fn parse<'a>(tokens: Vec<TokenKind>) -> Result<Vec<Stmt<'a>>, Error> {
+pub fn parse<'a>(tokens: Vec<Token>, src: &'a str) -> Result<Vec<Stmt<'a>>, Error> {
     let mut iter: TokenIter = tokens.into_iter().peekable();
 
-    parse_stmts(&mut iter)
+    parse_stmts(&mut iter, src)
 }

@@ -2,6 +2,7 @@ use std::fmt::Display;
 
 use crate::token::TokenKind;
 
+#[derive(Debug)]
 pub enum Error {
     // Use this when a lot of tokens expected
     UnexpectedToken(TokenKind),

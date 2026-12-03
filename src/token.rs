@@ -8,8 +8,8 @@ pub use span::Span;
 
 use std::iter::Peekable;
 use std::vec::IntoIter;
-use std::str::CharIndices;
 
+#[derive(Clone, Copy, Debug)]
 pub struct Token {
     pub kind: TokenKind,
     pub span: Span

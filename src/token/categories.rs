@@ -1,6 +1,6 @@
 use strum_macros::Display;
 
-#[derive(Display, Debug, PartialEq)]
+#[derive(Display, Debug, PartialEq, Clone, Copy)]
 #[strum(serialize_all = "lowercase")]
 pub enum Keyword {
     Let,
@@ -15,7 +15,7 @@ pub enum Keyword {
     End,
 }
 
-#[derive(Display, Debug, PartialEq)]
+#[derive(Display, Debug, PartialEq, Clone, Copy)]
 pub enum MathOp {
     #[strum(to_string = "+")]
     Plus,
@@ -27,7 +27,7 @@ pub enum MathOp {
     Slash,
 }
 
-#[derive(Display, Debug, PartialEq)]
+#[derive(Display, Debug, PartialEq, Clone, Copy)]
 pub enum InequalityOp {
     #[strum(to_string = "<>")]
     Ne,
@@ -41,7 +41,7 @@ pub enum InequalityOp {
     Ge,
 }
 
-#[derive(Display, Debug, PartialEq)]
+#[derive(Display, Debug, PartialEq, Clone, Copy)]
 pub enum Punctuator {
     #[strum(to_string = ",")]
     Comma,
@@ -56,7 +56,7 @@ pub enum Punctuator {
     RParen,
 }
 
-#[derive(Debug, PartialEq)]
+#[derive(Debug, PartialEq, Clone, Copy)]
 pub enum Literal {
     Str,
     Num,

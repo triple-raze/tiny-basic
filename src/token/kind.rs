@@ -1,7 +1,7 @@
 use strum_macros::Display;
 use crate::token::categories::*;
 
-#[derive(Display, Debug, PartialEq)]
+#[derive(Display, Debug, PartialEq, Clone, Copy)]
 pub enum TokenKind {
     Keyword(Keyword),
     MathOp(MathOp),
